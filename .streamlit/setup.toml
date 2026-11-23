@@ -1,0 +1,20 @@
+# Streamlit settings. Place this file in the folder ".streamlit" of the project:
+#   IslandHopper/.streamlit/config.toml
+#
+# Both a light and a dark theme are defined: Streamlit follows the system
+# setting and the user can switch from the app menu (top right, Settings).
+
+[theme.light]
+primaryColor = "#d62828"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f0f2f6"
+textColor = "#1a1a1a"
+
+[theme.dark]
+primaryColor = "#ffb703"
+backgroundColor = "#0b0b0b"
+secondaryBackgroundColor = "#1a1a1a"
+textColor = "#eaeaea"
+
+[browser]
+gatherUsageStats = false
