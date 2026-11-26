@@ -5,28 +5,6 @@ Calculate the distance between two airports using the Haversine formula.
 '''
 
 import numpy as np
-from math import radians, sin, cos, sqrt, asin
-
-def haversine_single(lat1, lon1, lat2, lon2):
-    """
-    Calculate the great circle distance between two points 
-    on the earth (specified in decimal degrees)
-
-    """
-    
-
-    # convert decimal degrees to radians 
-    lat1, lon1, lat2, lon2 = map(radians, [lat1, lon1, lat2, lon2])
-
-    # haversine formula 
-    dlon = lon2 - lon1 
-    dlat = lat2 - lat1 
-    a = sin(dlat/2)**2 + cos(lat1) * cos(lat2) * sin(dlon/2)**2
-    c = 2 * asin(sqrt(a)) 
-
-    # Radius of earth in kilometers is 6371
-    km = 6371 * c
-    return km
 
 
 def haversine_array(lat1, lon1, lat2, lon2):
@@ -49,16 +27,13 @@ def haversine_array(lat1, lon1, lat2, lon2):
     km = 6371 * c
     return km
 
-if __name__ == "__main__":
-    from data_preparation import airports_clean
 
-    airports = airports_clean()
-    mxp = airports[airports["ident"] == "LIMC"].iloc[0]
-
-    distances = haversine_array(mxp["latitude_deg"], mxp["longitude_deg"],
-                                     airports["latitude_deg"], airports["longitude_deg"])
-
-    print(len(distances), len(airports))
-    print(distances[airports["ident"] == "LIMC"])
-    print(distances[airports["ident"] == "YSSY"])
-    print((distances <= 3000).sum() - 1)
+def distance_matrix(lat, lon):
+    """
+    Distances (km) between every pair of airports: a symmetric n x n matrix with 0 on the diagonal.
+    """
+    n = len(lat)
+    matrix = np.empty((n, n), dtype=np.float32)
+    for i in range(n):
+        matrix[i] = haversine_array(lat[i], lon[i], lat, lon)
+    return matrix
