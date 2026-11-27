@@ -58,3 +58,12 @@ def route_time(path, matrix, countries, speed_kmh,
     """Total hours needed to fly the route (flights + customs + refuelling)."""
     legs = route_legs(path, matrix, countries, speed_kmh, customs_time, refuel_time)
     return float(legs["total_h"].sum())
+
+
+def format_hours(hours):
+    """Write a number of hours as text: 3.69 -> '3 h 41 min', 0.5 -> '30 min'."""
+    minutes = round(hours * 60)  # round first, so 3.999 h becomes '4 h 00 min', not '3 h 60 min'
+    h, m = divmod(minutes, 60)
+    if h == 0:
+        return f"{m} min"
+    return f"{h} h {m:02d} min"
