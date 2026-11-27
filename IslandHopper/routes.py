@@ -59,4 +59,34 @@ def min_stops_route(matrix, start, end, max_range):
 
         frontier = next_frontier
 
-    return None  # nothing left to explore: the destination is not reachable
+    return None 
+
+
+def farthest_airport(matrix, start, max_range, max_flights=10):
+    """
+    Find the airport farthest from start (great-circle distance) that can be
+    reached with at most max_flights flights.
+
+    Returns:
+    - (row position of the airport, number of flights needed, distance in km)
+    """
+    flights_to = {start: 0}  # for each reached airport: flights needed to get there
+    frontier = [start]
+
+    for flights in range(1, max_flights + 1):  # up to 10 flights
+        next_frontier = []
+        for current in frontier:
+            for neighbor in neighbors(matrix, current, max_range):
+                neighbor = int(neighbor)
+                if neighbor not in flights_to:
+                    flights_to[neighbor] = flights
+                    next_frontier.append(neighbor)
+                
+                
+        frontier = next_frontier
+        if not frontier:   # nothing new to explore
+            break
+
+    reached = np.array(list(flights_to))
+    farthest = reached[np.argmax(matrix[start, reached])]
+    return farthest, flights_to[farthest], float(matrix[start, farthest])
