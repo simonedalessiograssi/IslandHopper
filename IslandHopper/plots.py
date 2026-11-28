@@ -30,24 +30,23 @@ def arc_points(lat1, lon1, lat2, lon2, n=60, height=0.2):
     Build the points of a flight drawn as an arch on a flat map.
 
     The ground line is the straight segment between the two airports.
-    The arch is the same segment, with each point moved
-    up following a parabola: no lift at the airports,
-    maximum lift in the middle, proportional to the length of the flight.
+    The arch is the same segment, with each point moved up following a
+    parabola: no lift at the airports, maximum lift in the middle,
+    proportional to the length of the flight.
 
-    Parameters:
-    - lat1, lon1: departure airport
-    - lat2, lon2: arrival airport
-    - n: number of points of the line
-    - height: maximum lift, as a fraction of the length of the flight
-
-    Returns:
-    - lat, lon: points of the ground line (the shadow)
-    - lat_arch: latitudes of the arch (same longitudes as the ground line)
+    Longitudes go the short way round: a flight from 175°E to 176°W
+    crosses the date line (9°) instead of the whole map (351°).
     """
     t = np.linspace(0, 1, n)
+
+    # Shortest longitude difference, between -180 and 180 degrees
+    dlon = (lon2 - lon1 + 180) % 360 - 180
+
     lat = lat1 + (lat2 - lat1) * t
-    lon = lon1 + (lon2 - lon1) * t
-    lift = height * np.hypot(lat2 - lat1, lon2 - lon1) * 4 * t * (1 - t)
+    lon = lon1 + dlon * t
+    lon = (lon + 180) % 360 - 180   # back between -180 and 180
+
+    lift = height * np.hypot(lat2 - lat1, dlon) * 4 * t * (1 - t)
     lat_arch = np.minimum(lat + lift, 89)  # stay inside the map
     return lat, lon, lat_arch
 
