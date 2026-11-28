@@ -1,6 +1,7 @@
 """Find the best route between two airports (fewest stops)."""
 
 import numpy as np
+from IslandHopper.travel_time import CUSTOMS_TIME_H, REFUEL_TIME_H
 
 
 def neighbors(matrix, i, max_range):
@@ -90,3 +91,51 @@ def farthest_airport(matrix, start, max_range, max_flights=10):
     reached = np.array(list(flights_to))
     farthest = reached[np.argmax(matrix[start, reached])]
     return farthest, flights_to[farthest], float(matrix[start, farthest])
+
+
+def fastest_route(matrix, countries, start, end, max_range, speed_kmh,
+                  customs_time=CUSTOMS_TIME_H, refuel_time=REFUEL_TIME_H):
+    """
+    Find the route with the shortest total time (Dijkstra's algorithm).
+
+    Returns:
+    - (list of row positions from start to end, total hours),
+      or (None, None) if the end airport cannot be reached
+    """
+    # If the start and end airports are the same, there is nothing to fly
+    if start == end:
+        return [start], 0.0
+
+    n = len(matrix)
+    best_time = np.full(n, np.inf)   # best time found so far for each airport
+    best_time[start] = 0
+    done = np.zeros(n, dtype=bool)   # airports whose best time is final
+    came_from = {start: None}
+
+    while True:
+        # 1. the not-done airport with the lowest best_time: its time is now final
+        current = int(np.argmin(np.where(done, np.inf, best_time)))
+        if not np.isfinite(best_time[current]) or done[current]:
+            return None, None            # nothing reachable is left
+        if current == end:
+            break
+        done[current] = True
+
+        # 2. time to reach every airport through current:
+        #    flight + customs (if the country changes) + refuelling at the landing
+        row = matrix[current]
+        through_current = (best_time[current]
+                           + row / speed_kmh
+                           + customs_time * (countries != countries[current])
+                           + refuel_time)
+
+        # 3. airports to improve: within range, not done (current is done), and faster now
+        better = (row <= max_range) & ~done & (through_current < best_time)
+
+        # 4. remember where they come from, and update their best_time
+        for airport in np.flatnonzero(better):
+            came_from[int(airport)] = current
+        best_time = np.where(better, through_current, best_time)
+
+    # refuelling was added to every flight, but not needed at the final landing
+    return build_path(came_from, end), float(best_time[end] - refuel_time)
