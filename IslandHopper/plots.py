@@ -3,6 +3,8 @@
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
+from IslandHopper.travel_time import format_hours
+
 
 # Colours of the map for each theme.
 PALETTES = {
@@ -23,6 +25,15 @@ PALETTES = {
         "point": "#222222",
     },
 }
+
+# Colors of the time metrics for each theme, used in the journey details page.
+TIME_COLORS = {
+    "dark": {"In the air": "#d28e05", "Customs": "#338ced", "Refuelling": "#00a888",
+             "surface": "#0F1C2E", "text": "#E8EEF5", "grid": "rgba(232, 238, 245, 0.12)"},
+    "light": {"In the air": "#f2a600", "Customs": "#257de0", "Refuelling": "#00b894",
+              "surface": "#F5F8FB", "text": "#0F1C2E", "grid": "rgba(15, 28, 46, 0.10)"},
+}
+
 
 
 def arc_points(lat1, lon1, lat2, lon2, n=60, height=0.2):
@@ -136,4 +147,48 @@ def route_map(airports, path, theme="dark"):
         showlegend=False,
     )
 
+    return fig
+
+
+def time_breakdown(legs, leg_labels, theme="dark"):
+    """
+    Stacked horizontal bars: for each flight, the time in the air, at customs
+    and refuelling.
+
+    Parameters:
+    - legs: table from travel_time.route_legs()
+    - leg_labels: one label per flight, e.g. "1. MXP → ATH"
+    - theme: "dark" or "light"
+
+    Returns:
+    - a Plotly figure
+    """
+    colors = TIME_COLORS[theme]
+    parts = [("flight_h", "In the air"), ("customs_h", "Customs"), ("refuel_h", "Refuelling")]
+
+    fig = go.Figure()
+    for column, name in parts:
+        fig.add_trace(go.Bar(
+            y=leg_labels,
+            x=legs[column],
+            name=name,
+            orientation="h",
+            # a thin line in the background colour separates the segments
+            marker=dict(color=colors[name], line=dict(width=2, color=colors["surface"])),
+            customdata=[format_hours(h) for h in legs[column]],
+            hovertemplate=f"{name}: %{{customdata}}<extra>%{{y}}</extra>",
+        ))
+
+    fig.update_layout(
+        barmode="stack",
+        bargap=0.4,
+        height=110 + 34 * len(legs),   # grows with the number of flights
+        margin=dict(l=0, r=0, t=10, b=0),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(color=colors["text"]),
+        legend=dict(orientation="h", x=0, y=1.02, yanchor="bottom", title=None),
+        xaxis=dict(title="Hours", gridcolor=colors["grid"], zeroline=False),
+        yaxis=dict(autorange="reversed"),   # first flight on top
+    )
     return fig

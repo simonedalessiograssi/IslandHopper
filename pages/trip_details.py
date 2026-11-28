@@ -4,6 +4,7 @@ import streamlit as st
 
 from IslandHopper.airports_data import airports_clean
 from IslandHopper.travel_time import format_hours
+from IslandHopper.plots import time_breakdown
 
 
 @st.cache_data
@@ -16,6 +17,15 @@ def place(row_position):
     a = airports.iloc[row_position]
     code = a["iata_code"] if isinstance(a["iata_code"], str) and a["iata_code"] else a["ident"]
     return f"{a['name']} ({code}), {a['iso_country']}"
+
+
+def chart_theme():
+    """'dark' or 'light', following the app theme."""
+    try:
+        theme = st.context.theme.type
+    except Exception:
+        theme = None
+    return theme if theme in ("dark", "light") else "dark"
 
 
 airports = load_airports()
@@ -63,7 +73,17 @@ st.dataframe(
     },
 )
 
-# Elapsed time after each flight
-st.subheader("Time elapsed")
-progress = legs.assign(elapsed_h=legs["total_h"].cumsum())[["leg", "elapsed_h"]]
-st.bar_chart(progress, x="leg", y="elapsed_h", x_label="Flight", y_label="Hours since departure")
+
+st.subheader("Where the time goes")
+
+
+def code(row_position):
+    """IATA code, or ident when there is none."""
+    a = airports.iloc[row_position]
+    return a["iata_code"] if isinstance(a["iata_code"], str) and a["iata_code"] else a["ident"]
+
+
+leg_labels = [f"{leg}. {code(a)} → {code(b)}"
+              for leg, a, b in zip(legs["leg"], legs["from"], legs["to"])]
+st.plotly_chart(time_breakdown(legs, leg_labels, theme=chart_theme()),
+                width="stretch", theme=None)
