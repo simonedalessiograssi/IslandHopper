@@ -5,7 +5,7 @@ import streamlit as st
 from IslandHopper.airports_data import airports_clean, airport_labels
 from IslandHopper.planes_data import load_planes
 from IslandHopper.dist import distance_matrix
-from IslandHopper.routes import min_stops_route
+from IslandHopper.routes import min_stops_route, farthest_airport, fastest_route
 from IslandHopper.travel_time import route_legs, format_hours
 from IslandHopper.plots import route_map
 
@@ -82,11 +82,20 @@ st.sidebar.caption("Every stop adds 1 hour of refuelling, every border crossing 
 # ---------- Search ----------
 # Saved in session_state, so the result stays when inputs change and the
 # details page can read it
+goal = st.sidebar.radio("Find the route with", ["Fewest stops", "Shortest time"],
+                        help="The route with the fewest stops is not always the fastest one.")
 if st.sidebar.button("Find route", type="primary", width="stretch"):
-    with st.spinner("Searching for the route with the fewest stops..."):
-        rows = min_stops_route(matrix, position[labels[start_label]],
-                               position[labels[end_label]], plane["range_km"])
+    start_row = position[labels[start_label]]
+    end_row = position[labels[end_label]]
 
+    with st.spinner("Searching for the route..."):
+        if goal == "Fewest stops":
+            rows = min_stops_route(matrix, start_row, end_row, plane["range_km"])
+        else:
+            rows, _ = fastest_route(matrix, countries, start_row, end_row,
+                                    plane["range_km"], plane["cruise_speed_kmh"])
+
+    # The times always come from route_legs, whichever search found the route
     legs = None
     if rows is not None and len(rows) > 1:
         legs = route_legs(rows, matrix, countries, plane["cruise_speed_kmh"])
@@ -95,6 +104,7 @@ if st.sidebar.button("Find route", type="primary", width="stretch"):
         "rows": rows,
         "path": None if rows is None else list(airports["ident"].iloc[rows]),
         "legs": legs,
+        "goal": goal,
         "start": labels[start_label],
         "end": labels[end_label],
         "plane": plane_name,
@@ -107,33 +117,56 @@ result = st.session_state.get("result")
 
 if result is None:
     st.info("Choose where to fly from and to, pick a plane, then select **Find route**.")
-    st.stop()
 
-start = airports.iloc[position[result["start"]]]
-end = airports.iloc[position[result["end"]]]
-
-if result["path"] is None:
+elif result["path"] is None:
+    start = airports.iloc[position[result["start"]]]
+    end = airports.iloc[position[result["end"]]]
     route_header(start, end, "no route")
     st.warning(f"The {result['plane']} cannot reach this airport: every hop would be longer than "
                f"its {result['range']:,} km range. Try a plane with a longer range.")
-    st.stop()
 
-legs = result["legs"]
-flights = len(result["path"]) - 1
-stops = max(flights - 1, 0)
-route_header(start, end, "direct flight" if flights == 1 else f"{stops} stops")
+else:
+    start = airports.iloc[position[result["start"]]]
+    end = airports.iloc[position[result["end"]]]
+    legs = result["legs"]
+    flights = len(result["path"]) - 1
+    stops = max(flights - 1, 0)
+    route_header(start, end, "direct flight" if flights == 1 else f"{stops} stops")
 
-if legs is not None:
-    with st.container(border=True):
-        c1, c2, c3, c4 = st.columns(4)
-        c1.metric("Total time", format_hours(legs["total_h"].sum()))
-        c2.metric("Flights", flights)
-        c3.metric("Distance", f"{legs['distance_km'].sum():,.0f} km")
-        c4.metric("Border crossings", int((legs["customs_h"] > 0).sum()))
+    if legs is not None:
+        with st.container(border=True):
+            c1, c2, c3, c4 = st.columns(4)
+            c1.metric("Total time", format_hours(legs["total_h"].sum()))
+            c2.metric("Flights", flights)
+            c3.metric("Distance", f"{legs['distance_km'].sum():,.0f} km")
+            c4.metric("Border crossings", int((legs["customs_h"] > 0).sum()))
 
-st.caption(f"Flown with the {result['plane']} ({result['range']:,} km range).")
+    st.caption(f"{result['goal']} route, flown with the {result['plane']} "f"({result['range']:,} km range).")
+    fig = route_map(airports, result["path"], theme=map_theme())
+    st.plotly_chart(fig, width="stretch", theme=None)
+    st.page_link("pages/trip_details.py", label="See every flight, stop and customs check", icon="🧾")
 
-fig = route_map(airports, result["path"], theme=map_theme())
-st.plotly_chart(fig, width="stretch", theme=None)
+# ---------- Farthest airport ----------
+# Uses the departure and plane chosen in the sidebar, so it works before any search
+st.divider()
+st.subheader("Farthest airport you can reach")
+st.write(f"From {start_label}, with the {plane_name}.")
 
-st.page_link("pages/trip_details.py", label="See every flight, stop and customs check", icon="🧾")
+max_stops = st.slider("Maximum number of flights", 1, 20, 10, help="1 means a direct flight only")
+
+departure = position[labels[start_label]]
+far, far_flights, far_km = farthest_airport(matrix, departure, plane["range_km"], max_stops)
+far_row = airports.iloc[far]
+
+with st.container(border=True):
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Airport", airport_code(far_row))
+    c2.metric("Distance in a straight line", f"{far_km:,.0f} km")
+    c3.metric("Flights needed", far_flights)
+    st.caption(f"{far_row['name']}, {far_row['iso_country']}")
+
+# The route to get there: the fewest-stops search gives the same number of flights
+far_path = min_stops_route(matrix, departure, far, plane["range_km"])
+if len(far_path) > 1:
+    st.plotly_chart(route_map(airports, list(airports["ident"].iloc[far_path]), theme=map_theme()),
+                    width="stretch", theme=None)
