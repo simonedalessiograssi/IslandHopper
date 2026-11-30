@@ -63,11 +63,12 @@ def airport_labels(airports):
     -------
     dict of str to str
         ``{label: ident}``, e.g.
-        ``{"Milan Malpensa International Airport (MXP)": "LIMC"}``. The label
-        uses the IATA code when there is one, the ident otherwise.
+        ``{"Milan Malpensa International Airport (MXP), IT": "LIMC"}``. The
+        label uses the IATA code when there is one, the ident otherwise, and
+        ends with the country code.
     """
     codes = airports["iata_code"].fillna(airports["ident"])
-    labels = airports["name"] + " (" + codes + ")"
+    labels = airports["name"] + " (" + codes + "), " + airports["iso_country"]
     return dict(zip(labels, airports["ident"], strict=True))
 
 

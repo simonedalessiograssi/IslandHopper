@@ -1,4 +1,6 @@
-"""Page 1: plan a journey for the chosen plane, and find the farthest airport."""
+"""
+Page 1: plan a journey for the chosen plane, and find the farthest airport.
+"""
 
 import streamlit as st
 
@@ -85,12 +87,49 @@ def route_header(start, end, middle_text):
         st.caption(end["name"])
 
 
+def airport_menu(title, default_ident):
+    """
+    Two menus in the sidebar: a country, then an airport of that country.
+
+    The country menu narrows the airport menu, since typing a country code in
+    the airport menu would also match the names that contain those letters.
+
+    Parameters
+    ----------
+    title : str
+        Label of the airport menu, ``"From"`` or ``"To"``.
+    default_ident : str
+        Ident of the airport chosen at the start, e.g. ``"LIMC"``.
+
+    Returns
+    -------
+    str
+        The label of the chosen airport, a key of ``labels``.
+    """
+    country = st.sidebar.selectbox(
+        f"{title}: country", ["All countries", *country_codes]
+    )
+    if country == "All countries":
+        options = names
+    else:
+        options = [name for name in names if country_of[labels[name]] == country]
+
+    default = next(name for name in names if labels[name] == default_ident)
+    return st.sidebar.selectbox(
+        title,
+        options,
+        index=options.index(default) if default in options else 0,
+    )
+
+
 airports, planes = load_data()
 matrix = load_matrix(airports)
 countries = airports["iso_country"].to_numpy()
 position = {ident: i for i, ident in enumerate(airports["ident"])}
 labels = airport_labels(airports)
 names = sorted(labels)
+country_of = dict(zip(airports["ident"], airports["iso_country"], strict=True))
+country_codes = sorted(set(country_of.values()))
 
 st.title("✈ Island Hopper")
 st.write(
@@ -99,12 +138,8 @@ st.write(
 )
 
 st.sidebar.header("Your journey")
-start_label = st.sidebar.selectbox(
-    "From", names, index=names.index("Milan Malpensa International Airport (MXP)")
-)
-end_label = st.sidebar.selectbox(
-    "To", names, index=names.index("Sydney Kingsford Smith International Airport (SYD)")
-)
+start_label = airport_menu("From", "LIMC")
+end_label = airport_menu("To", "YSSY")
 
 # The plane can also be chosen on the Planes page, so it is kept in session_state
 plane_names = list(planes["name"])
